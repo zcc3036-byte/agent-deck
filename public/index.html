@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Deck · 多 Agent 调度台（直连版）</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%2307c160'/><path d='M18 24h20a8 8 0 010 16H30l-9 7v-7h-3a8 8 0 01-8-8v0a8 8 0 018-8z' fill='white'/></svg>" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 最左侧：项目栏 -->
+    <nav class="rail" aria-label="项目列表">
+      <div class="rail-logo" title="Agent Deck · 多 Agent 调度台">
+        <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
+          <rect x="1" y="1" width="38" height="38" rx="12" fill="url(#lg)"/>
+          <path d="M12 15.5h14a6 6 0 010 12h-4.5L15 32v-4.5h-3a5.5 5.5 0 010-11z" fill="#fff" opacity=".96"/>
+          <circle cx="16" cy="21.5" r="1.7" fill="#07c160"/><circle cx="21" cy="21.5" r="1.7" fill="#07c160"/><circle cx="26" cy="21.5" r="1.7" fill="#07c160"/>
+          <defs><linearGradient id="lg" x1="0" y1="0" x2="40" y2="40"><stop stop-color="#07c160"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs>
+        </svg>
+      </div>
+      <div class="rail-projects" id="railProjects"></div>
+      <div class="rail-spacer"></div>
+      <button class="rail-btn" id="btnTheme" title="切换明暗主题">◐</button>
+      <button class="rail-btn" id="btnBus" title="协作总线与调度设置">⚙</button>
+    </nav>
+
+    <!-- 中间：成员列表 -->
+    <aside class="sidebar">
+      <div class="side-head">
+        <b id="projName">加载中…</b>
+        <small id="projMeta">—</small>
+      </div>
+      <div class="side-search">
+        <div class="search-box">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.4 3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <input id="memberSearch" type="text" placeholder="搜索成员" autocomplete="off" spellcheck="false" />
+        </div>
+        <button class="icon-btn" id="btnAddMember" title="添加 Agent / 接入新 CLI">＋</button>
+        <button class="icon-btn" id="btnManageMembers" title="成员与分工管理：编辑职责 / 新增 / 移除" aria-label="成员与分工管理">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 4h6.4M12.6 4H14M2 8h2.4M7.6 8H14M2 12h6.4M12.6 12H14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10.5" cy="4" r="1.7" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="8" r="1.7" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="12" r="1.7" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+      </div>
+      <button class="quick-connect" id="btnQuickConnect" title="扫描本机可直连的 Agent（Codex / Claude / DSH / WorkBuddy），一键加入当前项目直接调度">
+        <span class="qc-ic">⚡</span>
+        <span class="qc-txt"><b>直连本机 Agent</b><small id="qcSub">正在扫描可直连的 Agent…</small></span>
+        <span class="qc-arr">›</span>
+      </button>
+      <div class="conv-list" id="convList"></div>
+      <div class="side-foot" id="sideFoot" title="点击打开协作总线"></div>
+    </aside>
+
+    <!-- 右侧：聊天区 -->
+    <main class="chat">
+      <header class="chat-head" id="chatHead"></header>
+      <div class="chat-body" id="chatBody">
+        <div class="chat-inner" id="chatInner"></div>
+      </div>
+      <div class="composer" id="composer">
+        <textarea id="chatInput" rows="3" placeholder="输入指令…" spellcheck="false"></textarea>
+        <div class="composer-bar">
+          <button class="tool-btn" data-act="broadcast" title="把同一条指令同时发给多个成员">📣 广播</button>
+          <button class="tool-btn" data-act="brief" title="查看 / 编辑项目简报">📋 简报</button>
+          <span class="composer-hint" id="composerHint"></span>
+          <span class="foot-tip">Enter 发送 · Shift+Enter 换行</span>
+          <button class="send-btn" id="btnSend" disabled>发送</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 右侧抽屉：协作总线 / 调度设置 -->
+  <div class="drawer-mask" id="drawerMask" hidden></div>
+  <aside class="drawer" id="drawer" hidden aria-label="协作总线">
+    <div class="drawer-head">
+      <div class="drawer-title"><b>协作总线</b><span class="bus-live"><i></i>LIVE</span></div>
+      <button class="icon-btn sm" id="btnBusClose" title="关闭">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="bus-stats" id="busStats"></div>
+      <div class="guard-card">
+        <div class="guard-row">
+          <div>
+            <b>自动转交</b>
+            <small>开启后，Agent 回复里独立成行的 <code>@队友</code> 会自动投递给对方</small>
+          </div>
+          <label class="switch"><input type="checkbox" id="swAuto"><i></i></label>
+        </div>
+        <div class="guard-grid">
+          <label>最大转交层数<input type="number" id="inDepth" min="0" max="6" step="1" /></label>
+          <label>每分钟上限<input type="number" id="inRate" min="1" max="200" step="1" /></label>
+        </div>
+        <div class="guard-note">防止 Agent 之间无限接力：超过层数或频率会被拦截，提示会出现在对话与总线里。</div>
+      </div>
+      <div class="bus-sub"><span>转交时间线</span><span class="bus-count" id="busCount"></span></div>
+      <div class="bus-feed" id="busFeed"></div>
+      <div class="adapter-list" id="adapterList"></div>
+      <div class="interop" id="interopBox"></div>
+    </div>
+  </aside>
+
+  <!-- 弹层 / Toast -->
+  <div class="modal-mask" id="modalMask" hidden>
+    <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+  </div>
+  <div class="toasts" id="toasts"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
